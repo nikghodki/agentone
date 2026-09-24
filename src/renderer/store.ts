@@ -20,6 +20,54 @@ export type AppView =
 
 export type WizardStep = "framework" | "config" | "model-location" | "model-local" | "model-cloud" | "deploy" | "channel" | "use-case";
 
+const APP_VIEWS: readonly AppView[] = [
+  "setup",
+  "onboarding-persona",
+  "onboarding-priorities",
+  "dashboard",
+  "guided-task",
+  "chat",
+  "settings",
+  "v2-framework-select",
+  "v2-model-backend",
+  "task",
+  "capabilities",
+  "channels",
+  "wizard",
+  "use-cases",
+];
+
+const WIZARD_STEPS: readonly WizardStep[] = [
+  "framework",
+  "config",
+  "model-location",
+  "model-local",
+  "model-cloud",
+  "deploy",
+  "channel",
+  "use-case",
+];
+
+/**
+ * Read optional deep-link params from the URL so a specific screen can be
+ * opened directly: `?v=<view>` and `?step=<wizardStep>`.
+ *
+ * This is a support/debug aid (e.g. link a user straight to Settings or a
+ * particular wizard step). Unknown/missing values fall back to the defaults.
+ */
+function readDeepLink(): { view: AppView; wizardStep: WizardStep } {
+  const fallback = { view: "wizard" as AppView, wizardStep: "framework" as WizardStep };
+  if (typeof window === "undefined" || !window.location) return fallback;
+  const params = new URLSearchParams(window.location.search);
+  const v = params.get("v");
+  const step = params.get("step");
+  const view = (APP_VIEWS as readonly string[]).includes(v ?? "") ? (v as AppView) : fallback.view;
+  const wizardStep = (WIZARD_STEPS as readonly string[]).includes(step ?? "") ? (step as WizardStep) : fallback.wizardStep;
+  return { view, wizardStep };
+}
+
+const deepLink = readDeepLink();
+
 interface GuidedTaskContext {
   personaId: string;
   taskId: string;
@@ -107,8 +155,8 @@ interface AppState {
 export const useAppStore = create<AppState>((set) => ({
   // v2 first-run enters the guided wizard (redesign spec): choose framework →
   // config → model → deploy → task. The v1 "setup" persona/Ollama flow is
-  // deferred and no longer the entry point.
-  view: "wizard",
+  // deferred and no longer the entry point. Deep-link (?v=) may override.
+  view: deepLink.view,
   selectedPersonaId: null,
   selectedPriorities: [],
   personas: [],
@@ -139,8 +187,8 @@ export const useAppStore = create<AppState>((set) => ({
   taskStreamText: "",
   taskStatus: null,
 
-  // wizard initial state
-  wizardStep: "framework",
+  // wizard initial state (deep-link ?step= may override)
+  wizardStep: deepLink.wizardStep,
   frameworkConfig: {},
   cloudForm: {
     apiKey: "",
