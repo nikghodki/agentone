@@ -1,13 +1,26 @@
-import { chromium } from "playwright-core";
+import { _electron } from "playwright-core";
 import * as path from "path";
 import * as fs from "fs";
 
+const APP_DIR = "/Users/nikhil/workspace/flashlearn";
 const SHOT_DIR = "/tmp/agentone-shots";
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 
-const browser = await chromium.connectOverCDP("http://localhost:9223");
-const ctx = browser.contexts()[0];
-const page = ctx.pages()[0] || (await ctx.newPage());
+// Strip ELECTRON_RUN_AS_NODE so the child runs as Electron, not plain Node.
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+
+const app = await _electron.launch({
+  executablePath: path.join(
+    APP_DIR,
+    "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
+  ),
+  args: [APP_DIR, "--window-size=1440,900"],
+  env,
+  timeout: 45000,
+});
+
+const page = await app.firstWindow();
 await page.setViewportSize({ width: 1440, height: 900 });
 
 const base = "file:///Users/nikhil/workspace/flashlearn/dist/renderer/index.html";
@@ -51,7 +64,9 @@ await shot("09-settings", "v=settings");
   const filled = await page.evaluate(() => {
     const ta = document.querySelector("textarea") || document.querySelector("input");
     if (!ta) return "NO_FIELD";
-    const setter = Object.getOwnPropertyDescriptor(ta.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, "value").set;
+    const proto =
+      ta.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, "value").set;
     setter.call(ta, "Agent-based software engineering");
     ta.dispatchEvent(new Event("input", { bubbles: true }));
     return "OK";
@@ -62,5 +77,5 @@ await shot("09-settings", "v=settings");
   console.log("10-use-case-built -> /tmp/agentone-shots/10-use-case-built.png");
 }
 
-await browser.close();
+await app.close();
 console.log("done");
